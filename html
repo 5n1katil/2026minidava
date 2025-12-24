@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Yılbaşı Oyunları Faciası - Kilitli Kapılar</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Playfair Display eklendi -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=Roboto+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* TEMEL AYARLAR VE EFEKTLER */
+        body {
+            background-color: #050505;
+            color: #d1d5db;
+            /* Ana font artık Playfair Display */
+            font-family: 'Playfair Display', serif;
+            overflow-x: hidden;
+            touch-action: manipulation;
+        }
+
+        /* Yanıp Sönen Başlık Efekti */
+        .flicker-text { animation: flicker 3s infinite alternate; }
+        @keyframes flicker {
+            0%, 18%, 22%, 25%, 53%, 57%, 100% {
+                text-shadow: 0 0 4px #fff, 0 0 11px #fff, 0 0 19px #fff, 0 0 40px #ff0000, 0 0 80px #ff0000;
+            }
+            20%, 24%, 55% { text-shadow: none; opacity: 0.2; }
+        }
+
+        /* Kar Efekti */
+        .snowflake {
+            position: fixed;
+            top: -10px;
+            z-index: 0;
+            color: #4a5568;
+            opacity: 0.5;
+            font-size: 1em;
+            user-select: none;
+            animation: fall linear infinite;
+        }
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(360deg); }
+        }
+
+        /* Hata Titremesi */
+        .shake { animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        
+        /* Kan Efekti Overlay */
+        .blood-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: radial-gradient(circle, transparent 40%, #3a0000 100%);
+            pointer-events: none; z-index: 1;
+        }
+
+        /* Tuş Takımı Stili (Sayılar için Mono font daha iyi durur) */
+        .keypad-btn {
+            background: #1a1a1a;
+            border: 1px solid #333;
+            color: #b91c1c;
+            font-family: 'Roboto Mono', monospace; 
+            font-size: 1.5rem;
+            padding: 1rem;
+            border-radius: 0.5rem;
+            transition: all 0.1s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+        }
+        .keypad-btn:active { background: #330000; transform: translateY(2px); }
+
+        .input-display {
+            background: #000;
+            border: 2px solid #500;
+            color: #ff0000;
+            text-shadow: 0 0 5px #ff0000;
+            font-family: 'Roboto Mono', monospace;
+            letter-spacing: 0.5rem;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center relative">
+
+    <div id="snow-container"></div>
+    <div class="blood-overlay"></div>
+
+    <div class="z-10 w-full max-w-md p-4 flex flex-col items-center justify-center min-h-screen">
+        
+        <!-- BAŞLIK -->
+        <header class="text-center mb-8 animate-pulse">
+            <h1 class="text-5xl font-bold text-red-600 mb-2 flicker-text tracking-wider italic">YILBAŞI OYUNLARI</h1>
+            <h2 class="text-2xl text-gray-500 tracking-[0.5em] uppercase">Faciası</h2>
+        </header>
+
+        <!-- OYUN ALANI -->
+        <main id="game-container" class="w-full bg-black/80 backdrop-blur-sm border border-red-900 rounded-lg shadow-[0_0_20px_rgba(255,0,0,0.2)] overflow-hidden transition-all duration-500">
+            <!-- İçerik JS ile doldurulacak -->
+        </main>
+
+    </div>
+
+    <!-- SESLER -->
+    <audio id="sound-unlock" src="https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3"></audio>
+    <audio id="sound-error" src="https://assets.mixkit.co/active_storage/sfx/2042/2042-preview.mp3"></audio>
+
+    <script>
+        // --- AYARLAR ---
+        const CORRECT_CODE = "7390"; // Şifreyi buradan değiştirebilirsiniz
+
+        // Şifre girilince açılacak metin alanı. 
+        // Buraya istediğiniz HTML veya metni yazabilirsiniz.
+        const SECRET_CONTENT = `
+            <div class="p-8 text-center animate-fade-in">
+                <h3 class="text-3xl italic font-bold text-green-600 mb-6 drop-shadow-[0_0_5px_rgba(0,255,0,0.5)]">Kilit Açıldı</h3>
+                
+                <div class="text-left space-y-4 text-lg text-gray-300">
+                    <p>
+                        Kapı ağır bir gıcırtıyla açıldı. İçerideki soğuk hava yüzünüze çarptı.
+                        Masanın üzerinde bir not duruyor...
+                    </p>
+                    <p class="text-red-400 italic border-l-2 border-red-800 pl-3 font-medium">
+                        "Hoş geldin... Oyunu kurallarına göre oynamayı kabul ettin.
+                        Şimdi arkana bakma ve sadece yürü."
+                    </p>
+                    <p>
+                        Sıradaki ipucu şöminenin içindeki küllerin arasında parlıyor.
+                    </p>
+                </div>
+
+                <div class="mt-8 pt-4 border-t border-gray-800">
+                    <button onclick="lockAgain()" class="text-xs font-mono text-gray-600 hover:text-red-500 transition">
+                        [ SİSTEMİ KİLİTLE ]
+                    </button>
+                </div>
+            </div>
+        `;
+
+        // --- DEĞİŞKENLER ---
+        let isUnlocked = false;
+        let inputCode = "";
+
+        // Başlangıç
+        document.addEventListener('DOMContentLoaded', () => {
+            createSnow();
+            render();
+        });
+
+        // Şifre Giriş İşlemleri
+        function handleKey(key) {
+            if (inputCode.length < 4) {
+                inputCode += key;
+                updateDisplay();
+            }
+        }
+
+        function handleDelete() {
+            inputCode = inputCode.slice(0, -1);
+            updateDisplay();
+        }
+
+        function updateDisplay() {
+            const display = document.getElementById('code-display');
+            if (display) {
+                display.innerText = inputCode.padEnd(4, '_').split('').join(' ');
+            }
+        }
+
+        // Şifre Kontrolü
+        function checkCode() {
+            if (inputCode === CORRECT_CODE) {
+                // BAŞARILI
+                const audio = document.getElementById('sound-unlock');
+                if(audio) audio.play().catch(e => console.log(e));
+                
+                const container = document.getElementById('game-container');
+                container.classList.add('border-green-500', 'shadow-[0_0_30px_rgba(0,255,0,0.3)]');
+                
+                setTimeout(() => {
+                    isUnlocked = true;
+                    inputCode = "";
+                    render();
+                    container.classList.remove('border-green-500', 'shadow-[0_0_30px_rgba(0,255,0,0.3)]');
+                }, 500);
+            } else {
+                // HATALI
+                const audio = document.getElementById('sound-error');
+                if(audio) audio.play().catch(e => console.log(e));
+
+                const inputArea = document.getElementById('input-area');
+                inputArea.classList.add('shake');
+                inputArea.style.borderColor = "red";
+                
+                setTimeout(() => {
+                    inputArea.classList.remove('shake');
+                    inputArea.style.borderColor = "#500";
+                    inputCode = "";
+                    updateDisplay();
+                }, 500);
+            }
+        }
+
+        // Tekrar Kilitle (Opsiyonel)
+        function lockAgain() {
+            isUnlocked = false;
+            render();
+        }
+
+        // Arayüz Çizimi
+        function render() {
+            const container = document.getElementById('game-container');
+
+            if (isUnlocked) {
+                // AÇIK EKRAN
+                container.innerHTML = SECRET_CONTENT;
+            } else {
+                // KİLİTLİ EKRAN (KEYPAD)
+                container.innerHTML = `
+                    <div class="p-6 text-center border-b border-red-900/50">
+                        <h3 class="text-gray-400 text-lg mb-2 font-bold tracking-widest drop-shadow-md">OYUN 1 - NOEL IŞIKLARI</h3>
+                        <p class="text-red-600 text-xl tracking-widest animate-pulse italic font-bold">ŞİFRE GİRİNİZ</p>
+                    </div>
+                    <div id="input-area" class="bg-black p-6 transition-colors duration-300">
+                        <div class="mb-6">
+                            <div id="code-display" class="input-display w-full h-16 flex items-center justify-center text-3xl rounded select-none">_ _ _ _</div>
+                        </div>
+                        
+                        <div class="grid grid-cols-3 gap-3 mb-2">
+                            ${[1,2,3,4,5,6,7,8,9].map(num => `
+                                <button onclick="handleKey('${num}')" class="keypad-btn hover:bg-red-900/30 active:bg-red-800">${num}</button>
+                            `).join('')}
+                            <button onclick="handleDelete()" class="keypad-btn text-yellow-600 hover:bg-yellow-900/30 font-bold"><</button>
+                            <button onclick="handleKey('0')" class="keypad-btn hover:bg-red-900/30">0</button>
+                            <button onclick="checkCode()" class="keypad-btn bg-red-900 text-white border-red-700 hover:bg-red-700 font-bold">></button>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // Kar Efekti
+        function createSnow() {
+            const container = document.getElementById('snow-container');
+            for (let i = 0; i < 20; i++) {
+                const flake = document.createElement('div');
+                flake.className = 'snowflake';
+                flake.style.left = Math.random() * 100 + 'vw';
+                flake.style.animationDuration = (Math.random() * 5 + 5) + 's';
+                flake.style.animationDelay = Math.random() * 5 + 's';
+                flake.innerHTML = '❄';
+                container.appendChild(flake);
+            }
+        }
+    </script>
+</body>
+</html>
